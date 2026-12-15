@@ -5,6 +5,14 @@
   "type": "module",
   "description": "Fixes DeepSeek Harness desktop file reveal and open actions under WSL.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cloudsbit/dsh-wsl-file-open-fix.git"
+  },
+  "homepage": "https://github.com/cloudsbit/dsh-wsl-file-open-fix#readme",
+  "bugs": {
+    "url": "https://github.com/cloudsbit/dsh-wsl-file-open-fix/issues"
+  },
   "keywords": [
     "dsh",
     "dsh-plugin",

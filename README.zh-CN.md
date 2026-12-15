@@ -56,7 +56,13 @@ shim 目录放在可读临时目录内而不是 `/tmp`，这样挂载了私有 `
 
 > 以下命令默认安装在 `web` profile。如果使用其他 profile，请把 `--profile web` 替换为对应名称。
 
-### 方式一：使用 DSH CLI 从本目录安装（推荐）
+### 方式一：使用 DSH CLI 从 GitHub 安装（推荐）
+
+```bash
+dsh plugin --profile web add github:cloudsbit/dsh-wsl-file-open-fix
+```
+
+也可以从本机已克隆的源码目录安装：
 
 ```bash
 dsh plugin --profile web add /home/johnny/code/cloudsbit/dsh-wsl-file-open-fix

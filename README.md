@@ -56,7 +56,13 @@ The plugin is a no-op outside WSL. Disabling or removing it restores the origina
 
 > Commands below install into the `web` profile. Replace `--profile web` if you use another profile.
 
-### Option A: install from this checkout with the DSH CLI (recommended)
+### Option A: install from GitHub with the DSH CLI (recommended)
+
+```bash
+dsh plugin --profile web add github:cloudsbit/dsh-wsl-file-open-fix
+```
+
+Or from a local checkout:
 
 ```bash
 dsh plugin --profile web add /home/johnny/code/cloudsbit/dsh-wsl-file-open-fix
