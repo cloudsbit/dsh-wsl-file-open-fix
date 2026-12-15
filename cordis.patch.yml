@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-wsl-file-open-fix
+      name: dsh-wsl-file-open-fix
+      config: {}

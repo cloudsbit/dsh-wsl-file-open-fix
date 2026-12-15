@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WSL desktop file actions",
+    "description": "Restores Reveal in file manager and Open with app for WSL hosts. It adds temporary explorer.exe, powershell.exe, and cmd.exe shims to the DSH Host process PATH; powershell.exe script paths under /tmp are copied to a Windows-readable WSL location before execution. No effect outside WSL."
+  }
+}

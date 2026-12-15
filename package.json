@@ -1,0 +1,47 @@
+{
+  "name": "dsh-wsl-file-open-fix",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fixes DeepSeek Harness desktop file reveal and open actions under WSL.",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "wsl",
+    "windows",
+    "reveal",
+    "explorer"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "scripts/install.sh",
+    "scripts/uninstall.sh",
+    "docs/images/problem-reveal-failed.png",
+    "docs/images/problem-toast.png",
+    "docs/images/problem-open-menu.png"
+  ],
+  "scripts": {
+    "check": "node --check index.js && bash -n scripts/install.sh && bash -n scripts/uninstall.sh",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

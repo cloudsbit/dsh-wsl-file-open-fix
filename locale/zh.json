@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WSL 桌面文件操作修复",
+    "description": "修复 WSL 主机上“显示文件位置”和“打开方式”失败的问题。插件在 DSH Host 进程的 PATH 前加入临时的 explorer.exe、powershell.exe 和 cmd.exe 包装脚本，并把位于 /tmp 的 PowerShell 脚本复制到 Windows 可读的 WSL 位置后执行。非 WSL 环境不生效。"
+  }
+}
