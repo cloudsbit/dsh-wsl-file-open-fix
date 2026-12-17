@@ -9,8 +9,8 @@
  * Node temporary directory to a Windows-readable WSL location.
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, release, tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, release } from "node:os";
 import { join } from "node:path";
 
 export const name = "dsh-wsl-file-open-fix";
@@ -22,6 +22,90 @@ function isWsl() {
   if (process.platform !== "linux") return false;
   const env = process.env;
   return Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP) || release().toLowerCase().includes("microsoft");
+}
+
+const BINFMT_DIR = "/proc/sys/fs/binfmt_misc";
+const WSL_INTEROP_ENTRY = `${BINFMT_DIR}/WSLInterop`;
+const WSL_INTEROP_REGISTER = `${BINFMT_DIR}/register`;
+const WSL_INTEROP_RULE = ":WSLInterop:M::MZ::/init:PF";
+
+function isEnabled(entry) {
+  try {
+    return readFileSync(entry, "utf8").includes("enabled");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * WSL runs Windows executables through the `WSLInterop` binfmt_misc handler.
+ * When that entry is missing (for example after something remounted
+ * binfmt_misc), executing `/mnt/c/Windows/*.exe` fails with ENOEXEC and the
+ * shell shims cannot help. Re-register the standard handler when needed.
+ */
+function ensureWslInterop() {
+  try {
+    if (existsSync(WSL_INTEROP_ENTRY)) {
+      if (isEnabled(WSL_INTEROP_ENTRY)) return true;
+      try {
+        writeFileSync(WSL_INTEROP_ENTRY, "1", "utf8");
+      } catch {}
+      if (isEnabled(WSL_INTEROP_ENTRY)) return true;
+    }
+    if (!existsSync("/init")) {
+      console.warn(`[${PLUGIN}] /init is missing; cannot restore WSL Windows interop`);
+      return false;
+    }
+    if (!existsSync(WSL_INTEROP_REGISTER)) {
+      try {
+        mkdirSync(BINFMT_DIR, { recursive: true });
+        execFileSync("mount", ["-t", "binfmt_misc", "binfmt_misc", BINFMT_DIR], { stdio: "ignore" });
+      } catch {}
+    }
+    if (!existsSync(WSL_INTEROP_REGISTER)) {
+      console.warn(`[${PLUGIN}] binfmt_misc is unavailable; Windows interop cannot be restored`);
+      return false;
+    }
+    try {
+      writeFileSync(WSL_INTEROP_REGISTER, `${WSL_INTEROP_RULE}\n`, "utf8");
+    } catch (error) {
+      // Another process may have registered the entry concurrently.
+      if (!existsSync(WSL_INTEROP_ENTRY)) throw error;
+    }
+    if (isEnabled(WSL_INTEROP_ENTRY)) return true;
+    console.warn(`[${PLUGIN}] WSLInterop binfmt registration did not take effect`);
+    return false;
+  } catch (error) {
+    console.warn(
+      `[${PLUGIN}] cannot restore WSL Windows interop: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return false;
+  }
+}
+
+function cleanupStaleShims(readableTmp) {
+  let entries;
+  try {
+    entries = readdirSync(readableTmp, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const match = /^shims-(\d+)-/.exec(entry.name);
+    if (match === null) continue;
+    const pid = Number(match[1]);
+    if (pid === process.pid) continue;
+    try {
+      process.kill(pid, 0);
+      continue;
+    } catch (error) {
+      if (error && error.code === "EPERM") continue;
+    }
+    try {
+      rmSync(join(readableTmp, entry.name), { recursive: true, force: true });
+    } catch {}
+  }
 }
 
 function shellQuote(value) {
@@ -143,6 +227,7 @@ export function apply(ctx, config = {}) {
     console.warn(`[${PLUGIN}] Windows executables are unavailable; desktop file actions stay unchanged`);
     return;
   }
+  ensureWslInterop();
 
   const readableTmp = config.tmpDir !== undefined && config.tmpDir !== ""
     ? config.tmpDir
@@ -152,9 +237,10 @@ export function apply(ctx, config = {}) {
     const previousPath = process.env.PATH ?? "";
     const previousTmpdir = process.env.TMPDIR;
     mkdirSync(readableTmp, { recursive: true, mode: 0o700 });
+    cleanupStaleShims(readableTmp);
     // Keep the shims beside the readable temp directory rather than in /tmp:
     // a sandboxed Host shell may mount a private /tmp that hides them.
-    const shimDir = mkdtempSync(join(readableTmp, "shims-"));
+    const shimDir = mkdtempSync(join(readableTmp, `shims-${process.pid}-`));
 
     if (explorer !== undefined) {
       writeShim(shimDir, "explorer.exe", `#!/bin/sh\nexec ${shellQuote(explorer)} "$@"\n`);

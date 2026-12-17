@@ -33,6 +33,7 @@ On a WSL Host, DeepSeek Harness resolves Windows helpers by name:
 
 - **Reveal in file manager** runs `explorer.exe /select,<path>`. The WSL Host process PATH usually has no Windows directories, so `explorer.exe` fails with `ENOENT` and the Web UI reports "cannot display file location".
 - **Open with app** queries file associations with `powershell.exe -File <script>`. DSH writes that script (and the extracted icon path) under the Linux temp directory, usually `/tmp`. Windows PowerShell cannot read scripts on the Linux-only `/tmp` tmpfs, so the association query and icon extraction fail.
+- **Windows interop can be missing.** WSL runs Windows `.exe` files through the `WSLInterop` binfmt_misc entry. If that entry is missing (for example after `binfmt_misc` was remounted), even the correct `/mnt/c/Windows/*.exe` paths fail with `ENOEXEC` ("exec format error") and both actions fail regardless of PATH.
 
 ## What the plugin does
 
@@ -41,6 +42,7 @@ After it is enabled, the plugin detects WSL and, for the DSH Host process only:
 1. Prepends a temporary shim directory to `PATH` with wrappers for `explorer.exe`, `cmd.exe`, and `powershell.exe`, pointing at the Windows executables under `/mnt/c/Windows/...` (resolved with `wslpath`).
 2. Sets `TMPDIR` to a Windows-readable location (`~/.cache/dsh-wsl-file-open-fix/tmp`, exposed through `\\\\wsl.localhost\\<distro>\\...`), so scripts and icons created by DSH can be read by Windows PowerShell.
 3. The `powershell.exe` wrapper copies any `-File` script from a Linux path to the readable temp directory and converts it to a Windows UNC path before invoking real PowerShell; other reachable Linux absolute path arguments are converted too.
+4. On each Host start, checks the `WSLInterop` binfmt_misc entry and restores the standard registration (`:WSLInterop:M::MZ::/init:PF`) when it is missing or disabled.
 
 The shim directory is created inside the readable temp directory rather than `/tmp`, so sandboxed Host shells that mount a private `/tmp` can still see it.
 
@@ -50,6 +52,7 @@ The plugin is a no-op outside WSL. Disabling or removing it restores the origina
 
 - DeepSeek Harness `>= 0.3.0-rc.2` (see `engines.dsh` in `package.json`).
 - WSL with Windows interop enabled: `/mnt/c/Windows/explorer.exe`, `powershell.exe`, and `cmd.exe` must be reachable, and `wslpath` must be on `PATH`.
+- If the `WSLInterop` binfmt_misc entry needs to be restored automatically, the DSH Host user must be able to write `/proc/sys/fs/binfmt_misc/register` (root).
 - A WSL user whose home directory is readable from Windows (`\\\\wsl.localhost\\<distro>\\...`). The default temp location is `~/.cache/dsh-wsl-file-open-fix/tmp`; override it with plugin config `tmpDir` if needed.
 
 ## Installation

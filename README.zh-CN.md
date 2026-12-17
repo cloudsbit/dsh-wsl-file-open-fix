@@ -33,6 +33,7 @@ WSL 的 Host 进程 `PATH` 通常不包含 Windows 目录，DSH 按名称调用 
 
 - **显示文件位置** 调用 `explorer.exe /select,<路径>`，报 `ENOENT`。
 - **打开方式** 通过 `powershell.exe -File <脚本>` 查询文件关联。DSH 把脚本（以及提取图标的输出路径）写在 Linux 临时目录（通常是 `/tmp`）下，而 Windows PowerShell 访问不了 Linux-only 的 `/tmp` tmpfs，导致关联查询和图标提取失败。
+- **Windows 互操作可能失效**：WSL 通过 binfmt_misc 的 `WSLInterop` 条目执行 Windows `.exe`。该条目缺失时（例如 `binfmt_misc` 被重新挂载后），即使路径指向正确的 `/mnt/c/Windows/*.exe` 也会报 `ENOEXEC`（exec format error），此时只修 PATH 没有用，两个操作都会失败。
 
 ## 插件功能
 
@@ -41,6 +42,7 @@ WSL 的 Host 进程 `PATH` 通常不包含 Windows 目录，DSH 按名称调用 
 1. 在 `PATH` 前插入临时 shim 目录，提供 `explorer.exe`、`cmd.exe`、`powershell.exe` 包装脚本，分别指向 `/mnt/c/Windows/...` 下的真实可执行文件（通过 `wslpath` 解析）。
 2. 把 `TMPDIR` 指向 Windows 可读的位置（`~/.cache/dsh-wsl-file-open-fix/tmp`，Windows 可通过 `\\\\wsl.localhost\\<发行版>\\...` 访问），保证 DSH 生成的脚本和图标能被 Windows PowerShell 读取。
 3. `powershell.exe` 包装脚本会把位于 Linux 路径的 `-File` 脚本复制到可读临时目录并转成 Windows UNC 路径后再调用真实 PowerShell，同时把其他可访问的 Linux 绝对路径参数转换为 Windows 路径。
+4. 每次 Host 启动时检查 `WSLInterop` binfmt_misc 条目，缺失或未启用时重新注册标准条目（`:WSLInterop:M::MZ::/init:PF`）。
 
 shim 目录放在可读临时目录内而不是 `/tmp`，这样挂载了私有 `/tmp` 的沙箱 Host Shell 也能看到。
 
@@ -50,6 +52,7 @@ shim 目录放在可读临时目录内而不是 `/tmp`，这样挂载了私有 `
 
 - DeepSeek Harness `>= 0.3.0-rc.2`（见 `package.json` 的 `engines.dsh`）。
 - WSL 已开启 Windows 互操作：能访问 `/mnt/c/Windows/explorer.exe`、`powershell.exe`、`cmd.exe`，且 `PATH` 中有 `wslpath`。
+- 若需要自动恢复 `WSLInterop` binfmt_misc 条目，DSH Host 进程用户需要能写 `/proc/sys/fs/binfmt_misc/register`（root）。
 - WSL 用户主目录可从 Windows 读取（`\\\\wsl.localhost\\<发行版>\\...`）。默认临时目录为 `~/.cache/dsh-wsl-file-open-fix/tmp`，如有需要可通过插件配置 `tmpDir` 覆盖。
 
 ## 安装步骤
